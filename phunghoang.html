@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💰 Quản Lý Chi Tiêu</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #eef4f7;
+    --surface: #ffffff;
+    --ink: #0d1b2a;
+    --muted: #7a8fa0;
+    --border: #d8e6ef;
+    --accent: #0074d9;
+    --green: #16a34a;
+    --green-bg: #f0fdf4;
+    --green-border: #bbf7d0;
+    --red: #dc2626;
+    --red-bg: #fff1f1;
+    --red-border: #fecaca;
+    --c-essential: #f39c12;
+    --c-study: #0074d9;
+    --c-entertainment: #9b59b6;
+    --c-savings: #27ae60;
+    --c-other: #95a5a6;
+    --radius: 16px;
+    --shadow: 0 4px 24px rgba(13,27,42,0.08);
+    --shadow-sm: 0 2px 8px rgba(13,27,42,0.06);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Be Vietnam Pro', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+  /* TOPBAR */
+  .topbar {
+    background: var(--ink); color: #fff;
+    padding: 0 28px; height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.3px; }
+  .topbar-brand .coin { font-size: 22px; }
+  .topbar-month { background: rgba(255,255,255,0.12); padding: 5px 14px; border-radius: 100px; font-size: 13px; font-weight: 600; }
+
+  /* LAYOUT */
+  .page { max-width: 1020px; margin: 0 auto; padding: 28px 20px 60px; display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+  .full-row { grid-column: 1 / -1; }
+  .sidebar  { grid-column: 1; }
+  .main-col { grid-column: 2; display: flex; flex-direction: column; gap: 20px; }
+  @media (max-width: 720px) { .page { grid-template-columns: 1fr; } .sidebar,.main-col { grid-column: 1; } }
+
+  /* SUMMARY */
+  .summary-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+  @media (max-width: 640px) { .summary-grid { grid-template-columns: repeat(2,1fr); } }
+
+  .stat-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 18px 20px; box-shadow: var(--shadow-sm);
+    border: 1.5px solid var(--border); position: relative; overflow: hidden;
+    animation: rise 0.4s ease both; transition: background 0.3s, border-color 0.3s;
+  }
+  .stat-card::after { content:''; position:absolute; bottom:0;left:0;right:0;height:3px; background: var(--stripe, var(--accent)); }
+  .stat-label { font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.7px;margin-bottom:6px; }
+  .stat-value { font-size:20px;font-weight:800;letter-spacing:-0.5px;line-height:1; }
+  .stat-sub   { font-size:12px;color:var(--muted);margin-top:5px; }
+  .stat-card.pos { background:var(--green-bg); border-color:var(--green-border); }
+  .stat-card.neg { background:var(--red-bg);   border-color:var(--red-border); }
+
+  /* CARD */
+  .card { background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px 24px;border:1.5px solid var(--border); }
+  .card-title { font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:7px; }
+
+  /* MODE TOGGLE */
+  .mode-toggle { display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden;border:2px solid var(--border);margin-bottom:20px; }
+  .mode-btn { padding:12px 8px;border:none;font-family:'Be Vietnam Pro',sans-serif;font-size:13px;font-weight:800;cursor:pointer;transition:background 0.2s,color 0.2s;background:var(--bg);color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px; }
+  .mode-btn.income.active  { background:var(--green);color:#fff; }
+  .mode-btn.expense.active { background:var(--red);  color:#fff; }
+  .mode-btn:not(.active):hover { background:#e2ecf4; }
+
+  /* FORM */
+  .form-group { margin-bottom:14px; }
+  .form-group label { display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px; }
+  .form-group input,
+  .form-group textarea { width:100%;font-family:'Be Vietnam Pro',sans-serif;font-size:14px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:10px 13px;color:var(--ink);outline:none;transition:border-color 0.2s,box-shadow 0.2s; }
+  .form-group input:focus,.form-group textarea:focus { border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,116,217,0.10); }
+  .form-group textarea { resize:none;height:60px; }
+
+  .amount-wrap { position:relative; }
+  .amount-wrap input { padding-left:42px;font-weight:700;font-size:16px; }
+  .amount-prefix { position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:800;font-size:16px;pointer-events:none;transition:color 0.2s; }
+
+  /* PILLS */
+  .cat-pills { display:grid;grid-template-columns:repeat(5,1fr);gap:7px; }
+  .src-pills { display:grid;grid-template-columns:repeat(3,1fr);gap:7px; }
+
+  .cat-pill, .src-pill {
+    display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;
+    border-radius:10px;border:2px solid var(--border);background:var(--bg);
+    cursor:pointer;font-family:'Be Vietnam Pro',sans-serif;font-size:10px;font-weight:700;
+    color:var(--muted);transition:all 0.18s;text-align:center;line-height:1.2;
+  }
+  .cat-pill .ico,.src-pill .ico { font-size:18px; }
+  .cat-pill:hover,.src-pill:hover { transform:translateY(-2px); }
+
+  .cat-pill.sel[data-c="Thiết yếu"]    { border-color:var(--c-essential);    background:rgba(243,156,18,0.09);  color:var(--c-essential); }
+  .cat-pill.sel[data-c="Học tập"]      { border-color:var(--c-study);        background:rgba(0,116,217,0.09);   color:var(--c-study); }
+  .cat-pill.sel[data-c="Giải trí"]     { border-color:var(--c-entertainment);background:rgba(155,89,182,0.09);  color:var(--c-entertainment); }
+  .cat-pill.sel[data-c="Tiết kiệm"]    { border-color:var(--c-savings);      background:rgba(39,174,96,0.09);   color:var(--c-savings); }
+  .cat-pill.sel[data-c="Khác"]         { border-color:var(--c-other);        background:rgba(149,165,166,0.12); color:var(--c-other); }
+  .src-pill.sel { border-color:var(--green);background:rgba(22,163,74,0.09);color:var(--green); }
+
+  .field-hidden { display:none; }
+
+  /* SUBMIT */
+  .submit-btn { width:100%;padding:13px;border:none;border-radius:11px;font-family:'Be Vietnam Pro',sans-serif;font-size:14px;font-weight:800;cursor:pointer;transition:filter 0.18s,transform 0.12s;margin-top:4px;color:#fff; }
+  .submit-btn:hover { filter:brightness(0.9);transform:translateY(-1px); }
+  .submit-btn:active { transform:translateY(0); }
+
+  /* CHARTS */
+  .charts-row { display:grid;grid-template-columns:1fr 1fr;gap:16px; }
+  @media (max-width:480px) { .charts-row { grid-template-columns:1fr; } }
+  .chart-wrap canvas { max-height:200px; }
+
+  /* TX LIST */
+  .filter-tabs { display:flex;gap:8px;margin-bottom:14px; }
+  .filter-tab { padding:5px 14px;border-radius:100px;border:1.5px solid var(--border);background:var(--bg);font-family:'Be Vietnam Pro',sans-serif;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;transition:all 0.18s; }
+  .filter-tab.active { background:var(--ink);color:#fff;border-color:var(--ink); }
+
+  .tx-list { display:flex;flex-direction:column;gap:9px; }
+  .tx-item { display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--bg);border-radius:11px;border:1.5px solid var(--border);transition:transform 0.15s;animation:rise 0.3s ease both; }
+  .tx-item:hover { transform:translateX(4px); }
+  .tx-ico { width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0; }
+  .tx-body { flex:1;min-width:0; }
+  .tx-cat  { font-size:11px;font-weight:700;color:var(--muted); }
+  .tx-note { font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  .tx-right { text-align:right;flex-shrink:0; }
+  .tx-amount { font-size:14px;font-weight:800;white-space:nowrap; }
+  .tx-amount.income  { color:var(--green); }
+  .tx-amount.expense { color:var(--red); }
+  .tx-date { font-size:11px;color:var(--muted);margin-top:1px; }
+  .tx-del  { background:none;border:none;cursor:pointer;font-size:14px;opacity:0.25;transition:opacity 0.2s;padding:2px 4px;flex-shrink:0; }
+  .tx-del:hover { opacity:0.7;color:var(--red); }
+
+  .empty-state { text-align:center;padding:36px 20px;color:var(--muted); }
+  .empty-state span { font-size:38px;display:block;margin-bottom:10px; }
+  .empty-state p { font-size:13px;line-height:1.6; }
+
+  .tx-scroll { max-height:340px;overflow-y:auto;padding-right:2px; }
+  .tx-scroll::-webkit-scrollbar { width:5px; }
+  .tx-scroll::-webkit-scrollbar-track { background:transparent; }
+  .tx-scroll::-webkit-scrollbar-thumb { background:var(--border);border-radius:10px; }
+
+  /* TOAST */
+  .toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;padding:11px 22px;border-radius:100px;font-size:13px;font-weight:600;z-index:999;transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1);white-space:nowrap;pointer-events:none; }
+  .toast.on { transform:translateX(-50%) translateY(0); }
+
+  @keyframes rise { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand"><span class="coin">💰</span>Quản Lý Chi Tiêu</div>
+  <div class="topbar-month" id="topMonth"></div>
+</div>
+
+<div class="page">
+
+  <!-- SUMMARY -->
+  <div class="full-row">
+    <div class="summary-grid">
+      <div class="stat-card" id="balCard" style="--stripe:#16a34a">
+        <div class="stat-label">💳 Số dư hiện tại</div>
+        <div class="stat-value" id="statBal">0 ₫</div>
+        <div class="stat-sub"  id="statBalSub">—</div>
+      </div>
+      <div class="stat-card" style="--stripe:#16a34a">
+        <div class="stat-label">📥 Tổng tiền đã nhận</div>
+        <div class="stat-value" style="color:var(--green)" id="statIn">0 ₫</div>
+        <div class="stat-sub"  id="statInCnt">0 lần nhận</div>
+      </div>
+      <div class="stat-card" style="--stripe:#dc2626">
+        <div class="stat-label">📤 Tổng tiền đã chi</div>
+        <div class="stat-value" style="color:var(--red)" id="statOut">0 ₫</div>
+        <div class="stat-sub"   id="statOutCnt">0 khoản chi</div>
+      </div>
+      <div class="stat-card" style="--stripe:var(--c-savings)">
+        <div class="stat-label">🐷 Tiết kiệm tháng này</div>
+        <div class="stat-value" style="color:var(--c-savings)" id="statSave">0 ₫</div>
+        <div class="stat-sub">giữ vững nhé! 💪</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="card" style="animation:rise 0.45s ease both">
+      <div class="card-title">✏️ Thêm giao dịch</div>
+
+      <div class="mode-toggle">
+        <button class="mode-btn income active" id="btnIn"  onclick="setMode('income')">📥 Nhận tiền</button>
+        <button class="mode-btn expense"       id="btnOut" onclick="setMode('expense')">📤 Chi tiền</button>
+      </div>
+
+      <div class="form-group">
+        <label>Số tiền</label>
+        <div class="amount-wrap">
+          <span class="amount-prefix" id="pfx">₫</span>
+          <input type="number" id="inpAmount" placeholder="0" min="0">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Ngày</label>
+        <input type="date" id="inpDate">
+      </div>
+
+      <!-- Income source -->
+      <div class="form-group" id="srcGroup">
+        <label>Nguồn tiền</label>
+        <div class="src-pills">
+          <button class="src-pill sel" data-s="Bố mẹ"><span class="ico">👨‍👩‍👧</span>Bố mẹ</button>
+          <button class="src-pill"     data-s="Làm thêm"><span class="ico">💼</span>Làm thêm</button>
+          <button class="src-pill"     data-s="Khác"><span class="ico">🎁</span>Khác</button>
+        </div>
+      </div>
+
+      <!-- Expense category -->
+      <div class="form-group field-hidden" id="catGroup">
+        <label>Danh mục</label>
+        <div class="cat-pills">
+          <button class="cat-pill sel" data-c="Thiết yếu"><span class="ico">🏠</span>Thiết yếu</button>
+          <button class="cat-pill"     data-c="Học tập"><span class="ico">📚</span>Học tập</button>
+          <button class="cat-pill"     data-c="Giải trí"><span class="ico">🎮</span>Giải trí</button>
+          <button class="cat-pill"     data-c="Tiết kiệm"><span class="ico">💰</span>Tiết kiệm</button>
+          <button class="cat-pill"     data-c="Khác"><span class="ico">📦</span>Khác</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Ghi chú (tùy chọn)</label>
+        <textarea id="inpNote" placeholder="Nhận từ ai / dịp gì?"></textarea>
+      </div>
+
+      <button class="submit-btn" id="submitBtn" onclick="addTransaction()">＋ Nhận tiền</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-col">
+    <div class="charts-row">
+      <div class="card chart-wrap" style="animation:rise 0.5s ease both">
+        <div class="card-title">🥧 Chi theo danh mục</div>
+        <canvas id="pieChart"></canvas>
+      </div>
+      <div class="card chart-wrap" style="animation:rise 0.55s ease both">
+        <div class="card-title">📅 Thu / Chi theo ngày</div>
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card" style="animation:rise 0.6s ease both;flex:1">
+      <div class="card-title">🧾 Lịch sử giao dịch</div>
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="setFilter('all',this)">Tất cả</button>
+        <button class="filter-tab" onclick="setFilter('income',this)">📥 Nhận</button>
+        <button class="filter-tab" onclick="setFilter('expense',this)">📤 Chi</button>
+      </div>
+      <div class="tx-scroll">
+        <div class="tx-list" id="txList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CAT_COLOR = {'Thiết yếu':'#f39c12','Học tập':'#0074d9','Giải trí':'#9b59b6','Tiết kiệm':'#27ae60','Khác':'#95a5a6'};
+const CAT_ICO   = {'Thiết yếu':'🏠','Học tập':'📚','Giải trí':'🎮','Tiết kiệm':'💰','Khác':'📦'};
+const SRC_ICO   = {'Bố mẹ':'👨‍👩‍👧','Làm thêm':'💼','Khác':'🎁'};
+const MONTHS_VI = ['Tháng 1','Tháng 2','Tháng 3','Tháng 4','Tháng 5','Tháng 6',
+                   'Tháng 7','Tháng 8','Tháng 9','Tháng 10','Tháng 11','Tháng 12'];
+
+let records  = JSON.parse(localStorage.getItem('vn_wallet_v2') || '[]');
+let mode     = 'income';
+let selCat   = 'Thiết yếu';
+let selSrc   = 'Bố mẹ';
+let txFilter = 'all';
+let pieChart, barChart;
+
+const now = new Date();
+document.getElementById('inpDate').value = now.toISOString().split('T')[0];
+document.getElementById('topMonth').textContent = MONTHS_VI[now.getMonth()] + ' ' + now.getFullYear();
+
+document.querySelectorAll('.cat-pill').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.cat-pill').forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel'); selCat = b.dataset.c;
+}));
+document.querySelectorAll('.src-pill').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.src-pill').forEach(x => x.classList.remove('sel'));
+  b.classList.add('sel'); selSrc = b.dataset.s;
+}));
+
+function setMode(m) {
+  mode = m;
+  const isInc = m === 'income';
+  document.getElementById('btnIn').classList.toggle('active', isInc);
+  document.getElementById('btnOut').classList.toggle('active', !isInc);
+  document.getElementById('srcGroup').classList.toggle('field-hidden', !isInc);
+  document.getElementById('catGroup').classList.toggle('field-hidden', isInc);
+  document.getElementById('pfx').style.color = isInc ? 'var(--green)' : 'var(--red)';
+  const btn = document.getElementById('submitBtn');
+  btn.textContent = isInc ? '＋ Nhận tiền' : '－ Chi tiền';
+  btn.style.background = isInc ? 'var(--green)' : 'var(--red)';
+  document.getElementById('inpNote').placeholder = isInc ? 'Nhận từ ai / dịp gì?' : 'Chi cho việc gì?';
+}
+
+function setFilter(f, el) {
+  txFilter = f;
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+}
+
+function fmtVND(n) { return new Intl.NumberFormat('vi-VN').format(Math.round(Math.abs(n))) + ' ₫'; }
+function save()    { localStorage.setItem('vn_wallet_v2', JSON.stringify(records)); }
+function fmtDate(d){ const [y,m,dd]=d.split('-'); return `${dd}/${m}/${y}`; }
+
+function thisMonth() {
+  return records.filter(r => {
+    const d = new Date(r.date);
+    return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth();
+  });
+}
+
+function addTransaction() {
+  const amount = parseFloat(document.getElementById('inpAmount').value);
+  const date   = document.getElementById('inpDate').value;
+  const note   = document.getElementById('inpNote').value.trim();
+  if (!amount || amount <= 0) { toast('⚠️ Vui lòng nhập số tiền hợp lệ!'); return; }
+  if (!date)                  { toast('⚠️ Vui lòng chọn ngày!'); return; }
+
+  if (mode === 'income') {
+    records.unshift({ id:Date.now(), type:'income',  amount, date, src:selSrc, note:note||selSrc });
+    toast(`📥 Đã nhận ${fmtVND(amount)} — ${selSrc}`);
+  } else {
+    records.unshift({ id:Date.now(), type:'expense', amount, date, cat:selCat, note:note||selCat });
+    toast(`📤 Đã chi ${fmtVND(amount)} — ${selCat}`);
+  }
+  save();
+  document.getElementById('inpAmount').value = '';
+  document.getElementById('inpNote').value   = '';
+  render();
+}
+
+function deleteRecord(id) {
+  records = records.filter(r => r.id !== id);
+  save(); render();
+  toast('🗑️ Đã xoá giao dịch');
+}
+
+function render() {
+  const monthly  = thisMonth();
+  const incomes  = monthly.filter(r => r.type==='income');
+  const expenses = monthly.filter(r => r.type==='expense');
+  const totalIn  = incomes.reduce((s,r)=>s+r.amount,0);
+  const totalOut = expenses.reduce((s,r)=>s+r.amount,0);
+  const balance  = totalIn - totalOut;
+
+  document.getElementById('statIn').textContent     = fmtVND(totalIn);
+  document.getElementById('statInCnt').textContent  = incomes.length + ' lần nhận';
+  document.getElementById('statOut').textContent    = fmtVND(totalOut);
+  document.getElementById('statOutCnt').textContent = expenses.length + ' khoản chi';
+
+  const balEl = document.getElementById('statBal');
+  balEl.textContent = (balance < 0 ? '−' : '') + fmtVND(balance);
+  balEl.style.color = balance >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('statBalSub').textContent = balance >= 0 ? '🟢 Còn dư — giỏi lắm!' : '🔴 Chi vượt quá!';
+  const bc = document.getElementById('balCard');
+  bc.className = 'stat-card ' + (balance > 0 ? 'pos' : balance < 0 ? 'neg' : '');
+  bc.style.setProperty('--stripe', balance >= 0 ? '#16a34a' : '#dc2626');
+
+  const saved = expenses.filter(e=>e.cat==='Tiết kiệm').reduce((s,e)=>s+e.amount,0);
+  document.getElementById('statSave').textContent = fmtVND(saved);
+
+  renderPie(expenses);
+  renderBar(monthly);
+  renderList();
+}
+
+function renderPie(expenses) {
+  const byCat={};
+  expenses.forEach(e => { byCat[e.cat]=(byCat[e.cat]||0)+e.amount; });
+  const labels=Object.keys(byCat), data=labels.map(l=>byCat[l]), colors=labels.map(l=>CAT_COLOR[l]);
+  if (pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById('pieChart'),{
+    type:'doughnut',
+    data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:2,borderColor:'#fff',hoverOffset:6}]},
+    options:{responsive:true,cutout:'60%',plugins:{
+      legend:{position:'bottom',labels:{font:{family:'Be Vietnam Pro',size:11},padding:10,boxWidth:11}},
+      tooltip:{callbacks:{label:ctx=>' '+fmtVND(ctx.parsed)}}
+    }}
+  });
+}
+
+function renderBar(monthly) {
+  const byDate={};
+  monthly.forEach(r=>{
+    if(!byDate[r.date]) byDate[r.date]={in:0,out:0};
+    r.type==='income' ? byDate[r.date].in+=r.amount : byDate[r.date].out+=r.amount;
+  });
+  const dates=Object.keys(byDate).sort();
+  const labels=dates.map(d=>{const p=d.split('-');return p[2]+'/'+p[1];});
+  if (barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Nhận',data:dates.map(d=>byDate[d].in), backgroundColor:'#16a34a',borderRadius:5,borderSkipped:false},
+      {label:'Chi', data:dates.map(d=>byDate[d].out),backgroundColor:'#dc2626',borderRadius:5,borderSkipped:false}
+    ]},
+    options:{responsive:true,plugins:{
+      legend:{position:'bottom',labels:{font:{family:'Be Vietnam Pro',size:11},padding:10,boxWidth:11}},
+      tooltip:{callbacks:{label:ctx=>' '+fmtVND(ctx.parsed.y)}}
+    },scales:{
+      x:{grid:{display:false},ticks:{font:{family:'Be Vietnam Pro',size:10}}},
+      y:{grid:{color:'#d8e6ef'},ticks:{font:{family:'Be Vietnam Pro',size:10},callback:v=>fmtVND(v)}}
+    }}
+  });
+}
+
+function renderList() {
+  const list = document.getElementById('txList');
+  let monthly = thisMonth();
+  if (txFilter==='income')  monthly=monthly.filter(r=>r.type==='income');
+  if (txFilter==='expense') monthly=monthly.filter(r=>r.type==='expense');
+  if (!monthly.length) {
+    list.innerHTML=`<div class="empty-state"><span>📭</span><p>Chưa có giao dịch nào.<br>Hãy thêm khoản đầu tiên nhé!</p></div>`;
+    return;
+  }
+  list.innerHTML = monthly.slice(0,40).map(r => {
+    const isInc = r.type==='income';
+    const ico   = isInc ? (SRC_ICO[r.src]||'💸') : (CAT_ICO[r.cat]||'📦');
+    const bg    = isInc ? '#16a34a1a' : ((CAT_COLOR[r.cat]||'#95a5a6')+'1a');
+    const lbl   = isInc ? (r.src||'Nhận tiền') : (r.cat||'Chi tiêu');
+    const sign  = isInc ? '+' : '−';
+    const cls   = isInc ? 'income' : 'expense';
+    return `<div class="tx-item">
+      <div class="tx-ico" style="background:${bg}">${ico}</div>
+      <div class="tx-body">
+        <div class="tx-cat">${isInc?'📥 Nhận':'📤 Chi'} · ${lbl}</div>
+        <div class="tx-note">${r.note}</div>
+      </div>
+      <div class="tx-right">
+        <div class="tx-amount ${cls}">${sign}${fmtVND(r.amount)}</div>
+        <div class="tx-date">${fmtDate(r.date)}</div>
+      </div>
+      <button class="tx-del" onclick="deleteRecord(${r.id})" title="Xoá">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function toast(msg) {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('on');
+  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),2800);
+}
+
+// SEED DEMO
+if (!records.length) {
+  const y=now.getFullYear(), m=String(now.getMonth()+1).padStart(2,'0');
+  const demos=[
+    {type:'income', src:'Bố mẹ',     note:'Tiền tiêu vặt tuần 1',    amount:200000,date:`${y}-${m}-01`},
+    {type:'expense',cat:'Thiết yếu', note:'Cơm trưa trường',          amount:25000, date:`${y}-${m}-02`},
+    {type:'expense',cat:'Học tập',   note:'Mua bút và vở',            amount:45000, date:`${y}-${m}-04`},
+    {type:'income', src:'Bố mẹ',     note:'Tiền tiêu vặt tuần 2',    amount:200000,date:`${y}-${m}-08`},
+    {type:'expense',cat:'Giải trí',  note:'Đi xem phim với bạn',      amount:80000, date:`${y}-${m}-09`},
+    {type:'expense',cat:'Tiết kiệm', note:'Tiết kiệm tuần này',       amount:100000,date:`${y}-${m}-10`},
+    {type:'expense',cat:'Thiết yếu', note:'Xe bus đi học',            amount:30000, date:`${y}-${m}-11`},
+    {type:'income', src:'Làm thêm',  note:'Dạy kèm em hàng xóm',     amount:150000,date:`${y}-${m}-13`},
+    {type:'expense',cat:'Học tập',   note:'In tài liệu ôn thi',       amount:15000, date:`${y}-${m}-14`},
+    {type:'income', src:'Bố mẹ',     note:'Tiền tiêu vặt tuần 3',    amount:200000,date:`${y}-${m}-15`},
+    {type:'expense',cat:'Giải trí',  note:'Trà sữa cùng nhóm bạn',   amount:35000, date:`${y}-${m}-16`},
+    {type:'expense',cat:'Khác',      note:'Quà sinh nhật bạn',        amount:50000, date:`${y}-${m}-18`},
+    {type:'expense',cat:'Tiết kiệm', note:'Tiết kiệm tuần 3',        amount:100000,date:`${y}-${m}-21`},
+  ];
+  records=demos.map((d,i)=>({...d,id:Date.now()+i}));
+  save();
+}
+
+setMode('income');
+render();
+</script>
+</body>
+</html>
